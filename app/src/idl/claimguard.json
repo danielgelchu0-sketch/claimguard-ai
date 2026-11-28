@@ -1,0 +1,770 @@
+{
+  "address": "FoMoZrV1KYRMWth1XzVrktD6m8Y4ToujeMNj9qS7MB2o",
+  "metadata": {
+    "name": "claimguard",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "docs": [
+    "ClaimGuard AI — Trustless Web-to-Onchain Bounty Escrow on Solana.",
+    "",
+    "Escrows SOL rewards in deterministic PDA vaults and releases payouts atomically",
+    "only when an authorized off-chain Firecrawl verifier attests a matching URL hash",
+    "and non-empty cryptographic proof hash before the bounty's expiration timestamp."
+  ],
+  "instructions": [
+    {
+      "name": "create_bounty",
+      "docs": [
+        "Initializes a `BountyEscrow` PDA and transfers `reward_lamports` from `creator`",
+        "into the deterministic `EscrowVault` PDA."
+      ],
+      "discriminator": [
+        122,
+        90,
+        14,
+        143,
+        8,
+        125,
+        200,
+        2
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "docs": [
+            "Bounty creator funding the escrow vault."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "bounty",
+          "docs": [
+            "Deterministic PDA storing bounty metadata and verification constraints."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  117,
+                  110,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              },
+              {
+                "kind": "arg",
+                "path": "bounty_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Deterministic system-account PDA vault holding locked SOL."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "bounty_id",
+          "type": "u64"
+        },
+        {
+          "name": "reward_lamports",
+          "type": "u64"
+        },
+        {
+          "name": "target_url_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "condition",
+          "type": "string"
+        },
+        {
+          "name": "expires_at",
+          "type": "i64"
+        },
+        {
+          "name": "recipient",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "verifier",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "refund_expired",
+      "docs": [
+        "Allows the original `creator` to reclaim escrowed SOL from the vault PDA",
+        "after `bounty.expires_at` has elapsed without a valid claim."
+      ],
+      "discriminator": [
+        118,
+        153,
+        164,
+        244,
+        40,
+        128,
+        242,
+        250
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "docs": [
+            "Original bounty creator reclaiming expired escrow funds."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "bounty",
+          "docs": [
+            "Bounty state account being marked as refunded."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  117,
+                  110,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty.creator",
+                "account": "BountyEscrow"
+              },
+              {
+                "kind": "account",
+                "path": "bounty.bounty_id",
+                "account": "BountyEscrow"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Escrowed SOL vault PDA associated with `bounty`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "verify_and_claim",
+      "docs": [
+        "Validates the authorized `verifier` signature, checks `verified_url_hash`",
+        "against `bounty.target_url_hash` and `proof_hash != [0; 32]`, and atomically",
+        "transfers the escrowed SOL from the vault PDA to `claimant`."
+      ],
+      "discriminator": [
+        34,
+        36,
+        69,
+        161,
+        216,
+        144,
+        164,
+        55
+      ],
+      "accounts": [
+        {
+          "name": "verifier",
+          "docs": [
+            "Authorized ClaimGuard verifier signing off on the off-chain Firecrawl proof."
+          ],
+          "signer": true
+        },
+        {
+          "name": "claimant",
+          "docs": [
+            "Recipient receiving the escrowed SOL payout."
+          ],
+          "writable": true
+        },
+        {
+          "name": "bounty",
+          "docs": [
+            "Bounty state account (validated by PDA seeds and open status)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  117,
+                  110,
+                  116,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty.creator",
+                "account": "BountyEscrow"
+              },
+              {
+                "kind": "account",
+                "path": "bounty.bounty_id",
+                "account": "BountyEscrow"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Escrowed SOL vault PDA associated with `bounty`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "proof_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "verified_url_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "BountyEscrow",
+      "discriminator": [
+        59,
+        18,
+        13,
+        80,
+        225,
+        187,
+        6,
+        16
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "BountyClaimed",
+      "discriminator": [
+        140,
+        202,
+        21,
+        51,
+        211,
+        65,
+        142,
+        21
+      ]
+    },
+    {
+      "name": "BountyCreated",
+      "discriminator": [
+        68,
+        252,
+        247,
+        196,
+        154,
+        247,
+        130,
+        49
+      ]
+    },
+    {
+      "name": "BountyRefunded",
+      "discriminator": [
+        158,
+        18,
+        109,
+        41,
+        239,
+        13,
+        79,
+        43
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "RewardTooSmall",
+      "msg": "Reward must be at least 0.001 SOL (1,000,000 lamports)"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidExpiration",
+      "msg": "Expiration timestamp must be strictly in the future"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidCondition",
+      "msg": "Condition description cannot be empty or exceed 200 bytes"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidTargetUrlHash",
+      "msg": "Target URL SHA-256 hash cannot be all zeros"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidVerifier",
+      "msg": "Verifier public key cannot be the default pubkey"
+    },
+    {
+      "code": 6005,
+      "name": "BountyNotOpen",
+      "msg": "Bounty is no longer open"
+    },
+    {
+      "code": 6006,
+      "name": "BountyExpired",
+      "msg": "Bounty has expired and can no longer be claimed"
+    },
+    {
+      "code": 6007,
+      "name": "BountyNotExpired",
+      "msg": "Bounty has not expired yet and cannot be refunded"
+    },
+    {
+      "code": 6008,
+      "name": "UnauthorizedVerifier",
+      "msg": "Only the authorized verifier can attest and release this bounty"
+    },
+    {
+      "code": 6009,
+      "name": "UnauthorizedClaimant",
+      "msg": "Claimant does not match the designated bounty recipient"
+    },
+    {
+      "code": 6010,
+      "name": "UnauthorizedCreator",
+      "msg": "Only the bounty creator can reclaim an expired bounty"
+    },
+    {
+      "code": 6011,
+      "name": "InvalidClaimant",
+      "msg": "Claimant cannot be the default pubkey"
+    },
+    {
+      "code": 6012,
+      "name": "InvalidProofHash",
+      "msg": "Cryptographic proof hash cannot be all zeros"
+    },
+    {
+      "code": 6013,
+      "name": "UrlHashMismatch",
+      "msg": "Verified target URL hash does not match the bounty's target URL hash"
+    },
+    {
+      "code": 6014,
+      "name": "InsufficientVaultBalance",
+      "msg": "Escrow vault has insufficient lamports for payout"
+    },
+    {
+      "code": 6015,
+      "name": "ArithmeticOverflow",
+      "msg": "Arithmetic overflow or underflow detected"
+    }
+  ],
+  "types": [
+    {
+      "name": "BountyClaimed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bounty",
+            "type": "pubkey"
+          },
+          {
+            "name": "claimant",
+            "type": "pubkey"
+          },
+          {
+            "name": "verifier",
+            "type": "pubkey"
+          },
+          {
+            "name": "reward_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "proof_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "claimed_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BountyCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bounty",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "bounty_id",
+            "type": "u64"
+          },
+          {
+            "name": "reward_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "verifier",
+            "type": "pubkey"
+          },
+          {
+            "name": "recipient",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "target_url_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "expires_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BountyEscrow",
+      "docs": [
+        "On-chain escrow configuration and verification record for a web-verified bounty.",
+        "Derived deterministically from `[b\"bounty\", creator, bounty_id.to_le_bytes()]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "creator",
+            "docs": [
+              "Wallet that funded the bounty and can reclaim funds after expiration."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bounty_id",
+            "docs": [
+              "Creator-scoped numeric identifier enabling multiple bounties per wallet."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "recipient",
+            "docs": [
+              "Optional fixed claimant; `None` allows any claimant attested by `verifier`."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "verifier",
+            "docs": [
+              "Authorized off-chain attestation signer (ClaimGuard Firecrawl verifier)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "reward_lamports",
+            "docs": [
+              "Escrowed SOL reward in lamports."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "target_url_hash",
+            "docs": [
+              "SHA-256 hash of the canonical target URL to be scraped/verified."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "condition",
+            "docs": [
+              "Human-readable proof condition enforced by the verifier (<= 200 UTF-8 bytes)."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "expires_at",
+            "docs": [
+              "Unix timestamp (seconds) after which claims are blocked and refunds open."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "status",
+            "docs": [
+              "Current escrow lifecycle status."
+            ],
+            "type": {
+              "defined": {
+                "name": "BountyStatus"
+              }
+            }
+          },
+          {
+            "name": "claimant",
+            "docs": [
+              "Wallet that received the payout once verified."
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "proof_hash",
+            "docs": [
+              "SHA-256 hash of the verified Firecrawl Markdown snapshot / proof payload."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "claimed_at",
+            "docs": [
+              "Unix timestamp when the bounty was verified and paid."
+            ],
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "Canonical bump for `BountyEscrow` PDA."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "docs": [
+              "Canonical bump for `EscrowVault` PDA."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BountyRefunded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bounty",
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "reward_lamports",
+            "type": "u64"
+          },
+          {
+            "name": "refunded_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "BountyStatus",
+      "docs": [
+        "Lifecycle state of a ClaimGuard bounty escrow."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Claimed"
+          },
+          {
+            "name": "Refunded"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "BOUNTY_SEED",
+      "docs": [
+        "PDA seed prefix for `BountyEscrow` accounts."
+      ],
+      "type": "bytes",
+      "value": "[98, 111, 117, 110, 116, 121]"
+    },
+    {
+      "name": "MIN_BOUNTY_LAMPORTS",
+      "docs": [
+        "Minimum bounty reward in lamports (0.001 SOL) so the 0-byte vault PDA",
+        "always exceeds Solana's rent-exempt minimum while funded."
+      ],
+      "type": "u64",
+      "value": "1000000"
+    },
+    {
+      "name": "VAULT_SEED",
+      "docs": [
+        "PDA seed prefix for `EscrowVault` system accounts holding locked SOL."
+      ],
+      "type": "bytes",
+      "value": "[118, 97, 117, 108, 116]"
+    }
+  ]
+}

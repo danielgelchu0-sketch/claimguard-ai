@@ -1,0 +1,13 @@
+.anchor
+.DS_Store
+target
+**/*.rs.bk
+node_modules
+test-ledger
+.yarn
+.surfpool
+.env.local
+app/.env.local
+app/.next
+app/node_modules
+app/.claimguard-store.json

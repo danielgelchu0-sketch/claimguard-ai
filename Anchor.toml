@@ -1,0 +1,20 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+claimguard = "FoMoZrV1KYRMWth1XzVrktD6m8Y4ToujeMNj9qS7MB2o"
+
+[programs.devnet]
+claimguard = "FoMoZrV1KYRMWth1XzVrktD6m8Y4ToujeMNj9qS7MB2o"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "npx mocha --require tsx --timeout 120000 tests/**/*.ts"
+
+[hooks]
